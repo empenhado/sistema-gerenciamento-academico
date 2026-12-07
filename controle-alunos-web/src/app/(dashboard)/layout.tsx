@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -7,16 +8,16 @@ import { LogoutButton } from "@/components/logout-button";
 const links = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/cursos", label: "Cursos" },
+  { href: "/estudantes", label: "Estudantes" },
+  { href: "/notas", label: "Notas" },
 ];
 
-export default async function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+async function ProtectedShell({ children }: { children: React.ReactNode }) {
   const session = await auth.api.getSession({ headers: await headers() });
 
   if (!session) redirect("/login");
+
+  const isProfessor = session.user.role === "PROFESSOR";
 
   return (
     <div className="min-h-screen">
@@ -38,11 +39,32 @@ export default async function DashboardLayout({
           </nav>
         </div>
         <div className="flex items-center gap-3 text-sm">
+          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+            {isProfessor ? "Professor" : "Aluno"}
+          </span>
           <span className="text-muted-foreground">{session.user.name}</span>
           <LogoutButton />
         </div>
       </header>
       <main className="mx-auto max-w-5xl p-6">{children}</main>
     </div>
+  );
+}
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
+          Carregando painel...
+        </div>
+      }
+    >
+      <ProtectedShell>{children}</ProtectedShell>
+    </Suspense>
   );
 }

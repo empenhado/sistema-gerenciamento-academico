@@ -14,6 +14,9 @@ export default class Estudante extends BaseModel {
   declare nome: string
 
   @column()
+  declare email: string
+
+  @column()
   declare matricula: string
 
   @column()

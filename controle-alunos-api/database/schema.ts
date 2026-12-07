@@ -8,7 +8,18 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class AuthAccessTokenSchema extends BaseModel {
-  static $columns = ['abilities', 'createdAt', 'expiresAt', 'hash', 'id', 'lastUsedAt', 'name', 'tokenableId', 'type', 'updatedAt'] as const
+  static $columns = [
+    'abilities',
+    'createdAt',
+    'expiresAt',
+    'hash',
+    'id',
+    'lastUsedAt',
+    'name',
+    'tokenableId',
+    'type',
+    'updatedAt',
+  ] as const
   $columns = AuthAccessTokenSchema.$columns
   @column()
   declare abilities: string
@@ -48,12 +59,22 @@ export class CursoSchema extends BaseModel {
 }
 
 export class EstudanteSchema extends BaseModel {
-  static $columns = ['createdAt', 'cursoId', 'id', 'matricula', 'nome', 'updatedAt'] as const
+  static $columns = [
+    'createdAt',
+    'cursoId',
+    'email',
+    'id',
+    'matricula',
+    'nome',
+    'updatedAt',
+  ] as const
   $columns = EstudanteSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
   declare cursoId: number
+  @column()
+  declare email: string | null
   @column({ isPrimary: true })
   declare id: number
   @column()

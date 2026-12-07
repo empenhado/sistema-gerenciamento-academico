@@ -1,7 +1,11 @@
+
 import type { HttpContext } from '@adonisjs/core/http'
 import Estudante from '#models/estudante'
 import Curso from '#models/curso'
-import { criarEstudanteValidator, atualizarEstudanteValidator } from '#validators/estudante'
+import {
+  criarEstudanteValidator,
+  atualizarEstudanteValidator,
+} from '#validators/estudante'
 
 export default class EstudantesController {
   /**
@@ -11,7 +15,9 @@ export default class EstudantesController {
    * @responseBody 200 - <Estudante[]>
    */
   async index() {
-    const estudantes = await Estudante.query().preload('curso').preload('notas')
+    const estudantes = await Estudante.query()
+      .preload('curso')
+      .preload('notas')
 
     return estudantes
   }
@@ -20,22 +26,16 @@ export default class EstudantesController {
    * @store
    * @summary Cadastra um novo estudante
    * @tag Estudantes
-   * @requestBody {"nome": "Bruno Vital", "email": "bruno@exemplo.com", "matricula": "2024001", "curso_id": 1}
+   * @requestBody {"nome": "Bruno Vital", "email": "bruno@exemplo.com", "curso_id": 1}
    * @responseBody 201 - {"message": "Estudante cadastrado com sucesso", "estudante": {}}
-   * @responseBody 400 - {"errors": [{"message": "Esta matrícula já está cadastrada"}]}
+   * @responseBody 400 - {"errors": [{"message": "Este e-mail já está cadastrado para outro estudante"}]}
    * @responseBody 404 - {"errors": [{"message": "Curso não encontrado com o ID fornecido."}]}
    */
   async store({ request, response }: HttpContext) {
     const data = await request.validateUsing(criarEstudanteValidator)
 
-    const matriculaExists = await Estudante.findBy('matricula', data.matricula)
-    if (matriculaExists) {
-      return response.status(400).json({
-        errors: [{ message: 'Esta matrícula já está cadastrada' }],
-      })
-    }
-
     const emailExists = await Estudante.findBy('email', data.email)
+
     if (emailExists) {
       return response.status(400).json({
         errors: [{ message: 'Este e-mail já está cadastrado para outro estudante' }],
@@ -48,7 +48,6 @@ export default class EstudantesController {
       const estudante = await Estudante.create({
         nome: data.nome,
         email: data.email,
-        matricula: data.matricula,
         cursoId: data.curso_id,
       })
 
@@ -62,7 +61,10 @@ export default class EstudantesController {
           errors: [{ message: 'Curso não encontrado com o ID fornecido.' }],
         })
       }
-      return response.status(500).json({ message: 'Erro interno no servidor' })
+
+      return response.status(500).json({
+        message: 'Erro interno no servidor',
+      })
     }
   }
 
@@ -95,9 +97,9 @@ export default class EstudantesController {
    * @summary Atualiza um estudante específico
    * @tag Estudantes
    * @paramPath id - ID do estudante - @type(number) @required
-   * @requestBody {"nome": "Bruno Vital", "email": "bruno@exemplo.com", "matricula": "2024001", "curso_id": 1}
+   * @requestBody {"nome": "Bruno Vital", "email": "bruno@exemplo.com", "curso_id": 1}
    * @responseBody 200 - {"message": "Estudante atualizado com sucesso", "estudante": {}}
-   * @responseBody 400 - {"errors": [{"message": "Esta matrícula já está sendo usada por outro estudante."}]}
+   * @responseBody 400 - {"errors": [{"message": "Este e-mail já está sendo usado por outro estudante."}]}
    * @responseBody 404 - {"errors": [{"message": "Estudante ou Curso não encontrado"}]}
    */
   async update({ params, request, response }: HttpContext) {
@@ -110,17 +112,6 @@ export default class EstudantesController {
     }
 
     const data = await request.validateUsing(atualizarEstudanteValidator)
-
-    const matriculaEmUso = await Estudante.query()
-      .where('matricula', data.matricula)
-      .whereNot('id', estudante.id)
-      .first()
-
-    if (matriculaEmUso) {
-      return response.status(400).json({
-        errors: [{ message: 'Esta matrícula já está sendo usada por outro estudante.' }],
-      })
-    }
 
     const emailEmUso = await Estudante.query()
       .where('email', data.email)
@@ -139,7 +130,6 @@ export default class EstudantesController {
       estudante.merge({
         nome: data.nome,
         email: data.email,
-        matricula: data.matricula,
         cursoId: data.curso_id,
       })
 
@@ -155,7 +145,10 @@ export default class EstudantesController {
           errors: [{ message: 'Curso não encontrado com o ID fornecido.' }],
         })
       }
-      return response.status(500).json({ message: 'Erro interno no servidor' })
+
+      return response.status(500).json({
+        message: 'Erro interno no servidor',
+      })
     }
   }
 
@@ -222,7 +215,9 @@ export default class EstudantesController {
         return soma + Number(nota.valor)
       }, 0)
 
-      const media = estudante.notas.length > 0 ? total / estudante.notas.length : 0
+      const media = estudante.notas.length > 0
+        ? total / estudante.notas.length
+        : 0
 
       return media >= 7
     })
@@ -238,7 +233,9 @@ export default class EstudantesController {
         return soma + Number(nota.valor)
       }, 0)
 
-      const media = estudante.notas.length > 0 ? total / estudante.notas.length : 0
+      const media = estudante.notas.length > 0
+        ? total / estudante.notas.length
+        : 0
 
       return media < 7
     })

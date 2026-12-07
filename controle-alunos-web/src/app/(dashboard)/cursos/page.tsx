@@ -41,13 +41,6 @@ export default async function CursosPage() {
 
   return (
     <div>
-      <Link
-        href="/dashboard"
-        className="text-sm text-muted-foreground hover:text-foreground"
-      >
-        ← Voltar ao Dashboard
-      </Link>
-
       <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Cursos</h1>

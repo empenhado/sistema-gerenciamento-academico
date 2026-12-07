@@ -1,3 +1,4 @@
+
 import { Suspense } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
@@ -79,7 +80,7 @@ async function NotasContent() {
               <TableRow>
                 <TableHead className="w-16">ID</TableHead>
                 <TableHead>Estudante</TableHead>
-                <TableHead>Matrícula</TableHead>
+                <TableHead>E-mail</TableHead>
                 <TableHead>Curso</TableHead>
                 <TableHead>Nota</TableHead>
                 <TableHead>Situação</TableHead>
@@ -93,8 +94,8 @@ async function NotasContent() {
                   estudanteCompleto?.nome ??
                   nota.estudante?.nome ??
                   `Estudante #${nota.estudanteId}`;
-                const matricula =
-                  estudanteCompleto?.matricula ?? nota.estudante?.matricula ?? "—";
+                const emailEstudante =
+                  estudanteCompleto?.email ?? nota.estudante?.email ?? "—";
                 const nomeCurso = estudanteCompleto?.curso?.nome ?? "—";
                 const valorNumerico = Number(nota.valor);
                 const aprovado = valorNumerico >= 7;
@@ -103,7 +104,9 @@ async function NotasContent() {
                   <TableRow key={nota.id}>
                     <TableCell>{nota.id}</TableCell>
                     <TableCell className="font-medium">{nomeEstudante}</TableCell>
-                    <TableCell className="text-muted-foreground">{matricula}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {emailEstudante}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{nomeCurso}</TableCell>
                     <TableCell className="font-semibold">
                       {valorNumerico.toFixed(1)}
@@ -144,13 +147,6 @@ async function NotasContent() {
 export default function NotasPage() {
   return (
     <div>
-      <Link
-        href="/dashboard"
-        className="text-sm text-muted-foreground hover:text-foreground"
-      >
-        ← Voltar ao Dashboard
-      </Link>
-
       <Suspense
         fallback={
           <div className="mt-6 h-64 w-full animate-pulse rounded-lg border bg-muted/40" />

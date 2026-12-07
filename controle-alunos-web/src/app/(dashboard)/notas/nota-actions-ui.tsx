@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -13,8 +14,7 @@ import {
 export type EstudanteOption = {
   id: number;
   nome: string;
-  email?: string | null;
-  matricula: string;
+  email: string;
   curso?: {
     id: number;
     nome: string;
@@ -28,8 +28,7 @@ export type NotaItem = {
   estudante?: {
     id: number;
     nome: string;
-    email?: string | null;
-    matricula: string;
+    email: string;
     cursoId: number;
   };
 };
@@ -120,7 +119,7 @@ export function NotaFormModal({
                     </option>
                     {estudantes.map((est) => (
                       <option key={est.id} value={est.id}>
-                        {est.nome} ({est.matricula})
+                        {est.nome} ({est.email})
                         {est.curso?.nome ? ` — ${est.curso.nome}` : ""}
                       </option>
                     ))}

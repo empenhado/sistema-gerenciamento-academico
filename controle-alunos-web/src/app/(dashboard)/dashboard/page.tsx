@@ -1,3 +1,4 @@
+
 import { Suspense } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
@@ -26,7 +27,6 @@ type Estudante = {
   id: number;
   nome: string;
   email?: string | null;
-  matricula: string;
   curso?: {
     id: number;
     nome: string;
@@ -157,7 +157,7 @@ async function DashboardContent() {
     );
   }
 
-  // Visão do Aluno vinculada pelo e-mail
+  // Visão do aluno vinculada pelo e-mail
   const meuPerfil = estudantes.find(
     (e) =>
       e.email &&
@@ -182,7 +182,7 @@ async function DashboardContent() {
       {!meuPerfil ? (
         <Card className="border-dashed">
           <CardHeader>
-            <CardTitle className="text-base">Matrícula não vinculada</CardTitle>
+            <CardTitle className="text-base">Cadastro não vinculado</CardTitle>
             <CardDescription>
               Ainda não encontramos um cadastro de estudante associado ao e-mail{" "}
               <strong className="text-foreground">{session?.user.email}</strong>.
@@ -202,7 +202,7 @@ async function DashboardContent() {
               </CardHeader>
               <CardContent>
                 <span className="text-xs text-muted-foreground">
-                  Matrícula: {meuPerfil.matricula}
+                  E-mail: {meuPerfil.email ?? "—"}
                 </span>
               </CardContent>
             </Card>

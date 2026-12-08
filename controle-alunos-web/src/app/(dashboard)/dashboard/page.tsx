@@ -90,7 +90,7 @@ async function DashboardContent() {
                 href="/cursos"
                 className="text-xs font-medium text-primary hover:underline"
               >
-                Gerenciar cursos →
+                Gerenciar cursos
               </Link>
             </CardContent>
           </Card>
@@ -105,7 +105,7 @@ async function DashboardContent() {
                 href="/estudantes"
                 className="text-xs font-medium text-primary hover:underline"
               >
-                Gerenciar estudantes →
+                Gerenciar estudantes
               </Link>
             </CardContent>
           </Card>
@@ -136,7 +136,7 @@ async function DashboardContent() {
                 href="/notas"
                 className="text-xs font-medium text-primary hover:underline"
               >
-                Lançar ou revisar notas →
+                Lançar ou revisar notas
               </Link>
             </CardContent>
           </Card>
@@ -217,7 +217,7 @@ async function DashboardContent() {
                   href="/notas"
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  Ver todas as notas →
+                  Ver todas as notas
                 </Link>
               </CardContent>
             </Card>

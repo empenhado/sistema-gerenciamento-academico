@@ -5,19 +5,34 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { LogoutButton } from "@/components/logout-button";
 
-const links = [
+type MenuLink = {
+  href: string;
+  label: string;
+  professorOnly?: boolean;
+};
+
+const links: MenuLink[] = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/cursos", label: "Cursos" },
   { href: "/estudantes", label: "Estudantes" },
   { href: "/notas", label: "Notas" },
+  { href: "/relatorios", label: "Relatórios", professorOnly: true },
 ];
 
-async function ProtectedShell({ children }: { children: React.ReactNode }) {
+async function ProtectedShell({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const session = await auth.api.getSession({ headers: await headers() });
 
   if (!session) redirect("/login");
 
   const isProfessor = session.user.role === "PROFESSOR";
+
+  const visibleLinks = links.filter(
+    (link) => !link.professorOnly || isProfessor
+  );
 
   return (
     <div className="min-h-screen">
@@ -26,26 +41,33 @@ async function ProtectedShell({ children }: { children: React.ReactNode }) {
           <Link href="/dashboard" className="font-semibold text-primary">
             EduGestão
           </Link>
+
           <nav className="flex gap-4 text-sm">
-            {links.map((l) => (
+            {visibleLinks.map((link) => (
               <Link
-                key={l.href}
-                href={l.href}
+                key={link.href}
+                href={link.href}
                 className="text-muted-foreground hover:text-foreground"
               >
-                {l.label}
+                {link.label}
               </Link>
             ))}
           </nav>
         </div>
+
         <div className="flex items-center gap-3 text-sm">
           <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
             {isProfessor ? "Professor" : "Aluno"}
           </span>
-          <span className="text-muted-foreground">{session.user.name}</span>
+
+          <span className="text-muted-foreground">
+            {session.user.name}
+          </span>
+
           <LogoutButton />
         </div>
       </header>
+
       <main className="mx-auto max-w-5xl p-6">{children}</main>
     </div>
   );

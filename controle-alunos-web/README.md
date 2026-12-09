@@ -22,10 +22,11 @@ A aplicação permite o acesso de usuários com diferentes perfis, oferecendo fu
 - Cadastro e login de usuários.
 - Autenticação e gerenciamento de sessões.
 - Controle de acesso por perfil: professor e aluno.
-- Dashboard.
+- Dashboard dinâmico com indicadores por perfil.
+- Filtro global por curso nas rotas do sistema.
 - Gerenciamento de cursos.
 - Gerenciamento de estudantes.
-- Gerenciamento de notas.
+- Gerenciamento de notas com busca de estudantes por e-mail ou nome.
 - Consulta de relatórios acadêmicos.
 - Exibição de notificações e mensagens de retorno das operações.
 
@@ -53,6 +54,7 @@ controle-alunos-web/
 │   │
 │   ├── components/
 │   │   ├── ui/
+│   │   ├── curso-filter.tsx
 │   │   └── logout-button.tsx
 │   │
 │   └── lib/

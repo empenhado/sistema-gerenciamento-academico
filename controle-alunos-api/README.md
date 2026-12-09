@@ -18,7 +18,7 @@ A aplicação centraliza as regras de negócio, realiza a comunicação com o ba
 
 - Autenticação de usuários e geração de tokens de acesso.
 - Gerenciamento de cursos.
-- Gerenciamento de estudantes.
+- Gerenciamento de estudantes (com vínculo por e-mail institucional/pessoal).
 - Gerenciamento de notas.
 - Cálculo de médias dos estudantes.
 - Classificação de estudantes aprovados e reprovados.
@@ -58,6 +58,7 @@ controle-alunos-api/
 │   └── routes.ts
 │
 ├── tests/
+├── .env.example
 ├── docker-compose.yml
 ├── dockerfile
 ├── package.json
@@ -88,25 +89,27 @@ npm install
 
 ## Configuração das variáveis de ambiente
 
-Crie um arquivo `.env` na raiz do backend.
+Crie um arquivo `.env` na raiz do backend, utilizando `.env.example` como referência.
 
 Configure as seguintes variáveis:
 
 ```env
+TZ=UTC
 NODE_ENV=development
 PORT=3333
-HOST=0.0.0.0
+HOST=localhost
 LOG_LEVEL=info
 
 APP_KEY=sua-chave-secreta
-APP_URL=http://localhost:3333
+APP_URL=http://${HOST}:${PORT}
 
 SESSION_DRIVER=cookie
+CORS_ORIGIN=http://localhost:3000
 
 DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_USER=seu_usuario
-DB_PASSWORD=sua_senha
+DB_PORT=5433
+DB_USER=postgres
+DB_PASSWORD=sua-senha-do-postgres
 DB_DATABASE=controle_alunos
 ```
 
@@ -114,6 +117,7 @@ DB_DATABASE=controle_alunos
 
 | Variável | Descrição |
 |---|---|
+| `TZ` | Fuso horário padrão do servidor. |
 | `NODE_ENV` | Ambiente de execução da aplicação. |
 | `PORT` | Porta utilizada pelo servidor. |
 | `HOST` | Endereço de rede no qual o servidor será executado. |
@@ -121,8 +125,9 @@ DB_DATABASE=controle_alunos
 | `APP_KEY` | Chave secreta da aplicação AdonisJS. |
 | `APP_URL` | Endereço base da API. |
 | `SESSION_DRIVER` | Driver utilizado para gerenciamento de sessões. |
+| `CORS_ORIGIN` | Origem permitida para acessar a API (endereço do frontend). |
 | `DB_HOST` | Endereço do servidor PostgreSQL. |
-| `DB_PORT` | Porta do PostgreSQL. |
+| `DB_PORT` | Porta do PostgreSQL mapeada no ambiente local/Docker. |
 | `DB_USER` | Usuário do banco de dados. |
 | `DB_PASSWORD` | Senha do banco de dados. |
 | `DB_DATABASE` | Nome do banco de dados. |
@@ -133,9 +138,13 @@ DB_DATABASE=controle_alunos
 
 A aplicação utiliza PostgreSQL e Lucid ORM para realizar a comunicação com o banco de dados.
 
-As migrations são responsáveis pela criação e alteração das tabelas utilizadas pelo sistema.
+Primeiro, suba o container do banco de dados com Docker Compose:
 
-Para executar as migrations:
+```bash
+docker compose up -d
+```
+
+Em seguida, execute as migrations para criar as tabelas no banco:
 
 ```bash
 node ace migration:run

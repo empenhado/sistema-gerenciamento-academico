@@ -1,7 +1,7 @@
-
-import Link from "next/link";
+import { Suspense } from "react";
 import { apiFetch } from "@/lib/api";
 import { getServerSession } from "@/lib/auth-guard";
+import { CursoFilter } from "@/components/curso-filter";
 import {
   Table,
   TableBody,
@@ -17,17 +17,22 @@ import {
   type EstudanteItem,
 } from "./estudantes-actions-ui";
 
-type EstudantesResponse =
-  | EstudanteItem[]
-  | { data?: EstudanteItem[] };
+type EstudantesResponse = EstudanteItem[] | { data?: EstudanteItem[] };
+type CursosResponse = CursoOption[] | { data?: CursoOption[] };
+type SearchParamsPromise = Promise<{ cursoId?: string }>;
 
-type CursosResponse =
-  | CursoOption[]
-  | { data?: CursoOption[] };
+async function EstudantesContent({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
+  const [{ cursoId }, session] = await Promise.all([
+    searchParams,
+    getServerSession(),
+  ]);
 
-export default async function EstudantesPage() {
-  const session = await getServerSession();
   const isProfessor = session?.user.role === "PROFESSOR";
+  const cursoIdFiltro = cursoId ? Number(cursoId) : null;
 
   let estudantes: EstudanteItem[] = [];
   let cursos: CursoOption[] = [];
@@ -35,21 +40,16 @@ export default async function EstudantesPage() {
   try {
     const [estudantesRes, cursosRes] = await Promise.all([
       apiFetch<EstudantesResponse>("/estudantes"),
-      isProfessor
-        ? apiFetch<CursosResponse>("/cursos")
-        : Promise.resolve([] as CursoOption[]),
+      apiFetch<CursosResponse>("/cursos"),
     ]);
 
     estudantes = Array.isArray(estudantesRes)
       ? estudantesRes
       : (estudantesRes.data ?? []);
 
-    cursos = Array.isArray(cursosRes)
-      ? cursosRes
-      : (cursosRes.data ?? []);
+    cursos = Array.isArray(cursosRes) ? cursosRes : (cursosRes.data ?? []);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "erro desconhecido";
+    const message = error instanceof Error ? error.message : "erro desconhecido";
 
     return (
       <div>
@@ -61,7 +61,7 @@ export default async function EstudantesPage() {
     );
   }
 
-  const estudantesVisiveis = isProfessor
+  const estudantesPorPerfil = isProfessor
     ? estudantes
     : estudantes.filter((estudante) => {
         if (!estudante.email || !session?.user.email) return false;
@@ -71,6 +71,10 @@ export default async function EstudantesPage() {
           session.user.email.trim().toLowerCase()
         );
       });
+
+  const estudantesVisiveis = cursoIdFiltro
+    ? estudantesPorPerfil.filter((e) => Number(e.curso?.id) === cursoIdFiltro)
+    : estudantesPorPerfil;
 
   return (
     <div>
@@ -84,14 +88,19 @@ export default async function EstudantesPage() {
           </p>
         </div>
 
-        {isProfessor && <EstudanteFormModal cursos={cursos} />}
+        <div className="flex flex-wrap items-center gap-3">
+          {isProfessor && <CursoFilter cursos={cursos} />}
+          {isProfessor && <EstudanteFormModal cursos={cursos} />}
+        </div>
       </div>
 
       {estudantesVisiveis.length === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed p-10 text-center text-muted-foreground">
-          {isProfessor
-            ? "Nenhum estudante cadastrado ainda."
-            : "Nenhum cadastro de estudante foi encontrado vinculado ao seu e-mail."}
+          {cursoIdFiltro
+            ? "Nenhum estudante encontrado para o curso selecionado."
+            : isProfessor
+              ? "Nenhum estudante cadastrado ainda."
+              : "Nenhum cadastro de estudante foi encontrado vinculado ao seu e-mail."}
         </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-lg border">
@@ -103,9 +112,7 @@ export default async function EstudantesPage() {
                 <TableHead>E-mail</TableHead>
                 <TableHead>Curso</TableHead>
                 {isProfessor && (
-                  <TableHead className="w-40 text-right">
-                    Ações
-                  </TableHead>
+                  <TableHead className="w-40 text-right">Ações</TableHead>
                 )}
               </TableRow>
             </TableHeader>
@@ -114,15 +121,10 @@ export default async function EstudantesPage() {
               {estudantesVisiveis.map((estudante) => (
                 <TableRow key={estudante.id}>
                   <TableCell>{estudante.id}</TableCell>
-
-                  <TableCell className="font-medium">
-                    {estudante.nome}
-                  </TableCell>
-
+                  <TableCell className="font-medium">{estudante.nome}</TableCell>
                   <TableCell className="text-muted-foreground">
-                    {estudante.email}
+                    {estudante.email || "—"}
                   </TableCell>
-
                   <TableCell className="text-muted-foreground">
                     {estudante.curso?.nome ?? "—"}
                   </TableCell>
@@ -145,5 +147,21 @@ export default async function EstudantesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function EstudantesPage({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mt-6 h-64 w-full animate-pulse rounded-lg border bg-muted/40" />
+      }
+    >
+      <EstudantesContent searchParams={searchParams} />
+    </Suspense>
   );
 }

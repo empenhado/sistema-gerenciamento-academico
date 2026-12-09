@@ -1,6 +1,7 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { apiFetch } from "@/lib/api";
 import { getServerSession } from "@/lib/auth-guard";
+import { CursoFilter } from "@/components/curso-filter";
 import {
   Table,
   TableBody,
@@ -16,10 +17,20 @@ import {
 } from "./curso-actions-ui";
 
 type CursosResponse = CursoItem[] | { data?: CursoItem[] };
+type SearchParamsPromise = Promise<{ cursoId?: string }>;
 
-export default async function CursosPage() {
-  const session = await getServerSession();
+async function CursosContent({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
+  const [{ cursoId }, session] = await Promise.all([
+    searchParams,
+    getServerSession(),
+  ]);
+
   const isProfessor = session?.user.role === "PROFESSOR";
+  const cursoIdFiltro = cursoId ? Number(cursoId) : null;
 
   let body: CursosResponse;
 
@@ -38,6 +49,9 @@ export default async function CursosPage() {
   }
 
   const cursos: CursoItem[] = Array.isArray(body) ? body : (body.data ?? []);
+  const cursosVisiveis = cursoIdFiltro
+    ? cursos.filter((c) => c.id === cursoIdFiltro)
+    : cursos;
 
   return (
     <div>
@@ -51,12 +65,17 @@ export default async function CursosPage() {
           </p>
         </div>
 
-        {isProfessor && <CursoFormModal />}
+        <div className="flex flex-wrap items-center gap-3">
+          <CursoFilter cursos={cursos} />
+          {isProfessor && <CursoFormModal />}
+        </div>
       </div>
 
-      {cursos.length === 0 ? (
+      {cursosVisiveis.length === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed p-10 text-center text-muted-foreground">
-          Nenhum curso cadastrado ainda.
+          {cursoIdFiltro
+            ? "Nenhum curso encontrado para o filtro selecionado."
+            : "Nenhum curso cadastrado ainda."}
         </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-lg border">
@@ -66,14 +85,18 @@ export default async function CursosPage() {
                 <TableHead className="w-16">ID</TableHead>
                 <TableHead>Curso</TableHead>
                 <TableHead>Descrição</TableHead>
-                {isProfessor && <TableHead className="w-40 text-right">Ações</TableHead>}
+                {isProfessor && (
+                  <TableHead className="w-40 text-right">Ações</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {cursos.map((c) => (
+              {cursosVisiveis.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell>{c.id}</TableCell>
-                  <TableCell className="font-medium">{c.nome ?? c.titulo}</TableCell>
+                  <TableCell className="font-medium">
+                    {c.nome ?? c.titulo}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
                     {c.descricao || "—"}
                   </TableCell>
@@ -92,5 +115,21 @@ export default async function CursosPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function CursosPage({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mt-6 h-64 w-full animate-pulse rounded-lg border bg-muted/40" />
+      }
+    >
+      <CursosContent searchParams={searchParams} />
+    </Suspense>
   );
 }

@@ -58,6 +58,7 @@ function Button({
   if (asChild && isValidElement(children)) {
     return (
       <ButtonPrimitive
+        nativeButton={false}
         {...props}
         className={classes}
         render={children as ReactElement}

@@ -1,8 +1,7 @@
-
 import { Suspense } from "react";
-import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { getServerSession } from "@/lib/auth-guard";
+import { CursoFilter, type CursoFilterOption } from "@/components/curso-filter";
 import {
   Table,
   TableBody,
@@ -18,21 +17,35 @@ import {
   type NotaItem,
 } from "./nota-actions-ui";
 
-async function NotasContent() {
-  const session = await getServerSession();
+type SearchParamsPromise = Promise<{ cursoId?: string }>;
+
+async function NotasContent({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
+  const [{ cursoId }, session] = await Promise.all([
+    searchParams,
+    getServerSession(),
+  ]);
+
   const isProfessor = session?.user.role === "PROFESSOR";
+  const cursoIdFiltro = cursoId ? Number(cursoId) : null;
 
   let notas: NotaItem[] = [];
   let estudantes: EstudanteOption[] = [];
+  let cursos: CursoFilterOption[] = [];
 
   try {
-    const [notasRes, estudantesRes] = await Promise.all([
+    const [notasRes, estudantesRes, cursosRes] = await Promise.all([
       apiFetch<NotaItem[]>("/notas"),
       apiFetch<EstudanteOption[]>("/estudantes"),
+      apiFetch<CursoFilterOption[] | { data?: CursoFilterOption[] }>("/cursos"),
     ]);
 
     notas = Array.isArray(notasRes) ? notasRes : [];
     estudantes = Array.isArray(estudantesRes) ? estudantesRes : [];
+    cursos = Array.isArray(cursosRes) ? cursosRes : (cursosRes.data ?? []);
   } catch (error) {
     const message = error instanceof Error ? error.message : "erro desconhecido";
     return (
@@ -44,13 +57,28 @@ async function NotasContent() {
 
   const estudantesMap = new Map(estudantes.map((e) => [e.id, e]));
 
-  const notasVisiveis = isProfessor
+  const notasPorPerfil = isProfessor
     ? notas
     : notas.filter((n) => {
         const est = estudantesMap.get(n.estudanteId) ?? n.estudante;
         if (!est?.email || !session?.user.email) return false;
-        return est.email.trim().toLowerCase() === session.user.email.trim().toLowerCase();
+        return (
+          est.email.trim().toLowerCase() ===
+          session.user.email.trim().toLowerCase()
+        );
       });
+
+  const notasVisiveis = cursoIdFiltro
+    ? notasPorPerfil.filter((n) => {
+        const est = estudantesMap.get(n.estudanteId);
+        const estCursoId = est?.curso?.id ?? n.estudante?.cursoId;
+        return Number(estCursoId) === cursoIdFiltro;
+      })
+    : notasPorPerfil;
+
+  const estudantesDoCurso = cursoIdFiltro
+    ? estudantes.filter((e) => Number(e.curso?.id) === cursoIdFiltro)
+    : estudantes;
 
   return (
     <>
@@ -64,14 +92,19 @@ async function NotasContent() {
           </p>
         </div>
 
-        {isProfessor && <NotaFormModal estudantes={estudantes} />}
+        <div className="flex flex-wrap items-center gap-3">
+          <CursoFilter cursos={cursos} />
+          {isProfessor && <NotaFormModal estudantes={estudantesDoCurso} />}
+        </div>
       </div>
 
       {notasVisiveis.length === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed p-10 text-center text-muted-foreground">
-          {isProfessor
-            ? "Nenhuma nota lançada ainda."
-            : "Nenhuma nota encontrada vinculada ao seu e-mail."}
+          {cursoIdFiltro
+            ? "Nenhuma nota encontrada para o curso selecionado."
+            : isProfessor
+              ? "Nenhuma nota lançada ainda."
+              : "Nenhuma nota encontrada vinculada ao seu e-mail."}
         </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-lg border">
@@ -84,7 +117,9 @@ async function NotasContent() {
                 <TableHead>Curso</TableHead>
                 <TableHead>Nota</TableHead>
                 <TableHead>Situação</TableHead>
-                {isProfessor && <TableHead className="w-40 text-right">Ações</TableHead>}
+                {isProfessor && (
+                  <TableHead className="w-40 text-right">Ações</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -105,9 +140,11 @@ async function NotasContent() {
                     <TableCell>{nota.id}</TableCell>
                     <TableCell className="font-medium">{nomeEstudante}</TableCell>
                     <TableCell className="text-muted-foreground">
-                      {emailEstudante}
+                      {emailEstudante || "—"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{nomeCurso}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {nomeCurso}
+                    </TableCell>
                     <TableCell className="font-semibold">
                       {valorNumerico.toFixed(1)}
                     </TableCell>
@@ -144,7 +181,11 @@ async function NotasContent() {
   );
 }
 
-export default function NotasPage() {
+export default function NotasPage({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
   return (
     <div>
       <Suspense
@@ -152,7 +193,7 @@ export default function NotasPage() {
           <div className="mt-6 h-64 w-full animate-pulse rounded-lg border bg-muted/40" />
         }
       >
-        <NotasContent />
+        <NotasContent searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { getServerSession } from "@/lib/auth-guard";
+import { CursoFilter, type CursoFilterOption } from "@/components/curso-filter";
 
 type Nota = {
   id: number;
@@ -11,16 +13,16 @@ type Estudante = {
   id: number;
   nome: string;
   email: string;
+  cursoId: number;
   notas: Nota[];
 };
+
+type SearchParamsPromise = Promise<{ cursoId?: string }>;
 
 function calcularMedia(notas: Nota[]) {
   if (!notas || notas.length === 0) return 0;
 
-  const total = notas.reduce(
-    (soma, nota) => soma + Number(nota.valor),
-    0
-  );
+  const total = notas.reduce((soma, nota) => soma + Number(nota.valor), 0);
 
   return total / notas.length;
 }
@@ -65,18 +67,11 @@ function ListaEstudantes({
 
                 return (
                   <tr key={estudante.id} className="border-b last:border-0">
-                    <td className="py-3 pr-4 font-medium">
-                      {estudante.nome}
-                    </td>
-
+                    <td className="py-3 pr-4 font-medium">{estudante.nome}</td>
                     <td className="py-3 pr-4 text-muted-foreground">
-                      {estudante.email}
+                      {estudante.email || "—"}
                     </td>
-
-                    <td className="py-3 pr-4">
-                      {media.toFixed(2)}
-                    </td>
-
+                    <td className="py-3 pr-4">{media.toFixed(2)}</td>
                     <td className="py-3">
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -99,29 +94,40 @@ function ListaEstudantes({
   );
 }
 
-export default async function RelatoriosPage() {
-  const session = await getServerSession();
+async function RelatoriosContent({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
+  const [{ cursoId }, session] = await Promise.all([
+    searchParams,
+    getServerSession(),
+  ]);
 
   if (!session || session.user.role !== "PROFESSOR") {
     redirect("/dashboard");
   }
 
+  const cursoIdFiltro = cursoId ? Number(cursoId) : null;
+
   let aprovados: Estudante[] = [];
   let reprovados: Estudante[] = [];
+  let cursos: CursoFilterOption[] = [];
 
   try {
-    const [aprovadosRes, reprovadosRes] = await Promise.all([
+    const [aprovadosRes, reprovadosRes, cursosRes] = await Promise.all([
       apiFetch<Estudante[]>("/estudantes/aprovados"),
       apiFetch<Estudante[]>("/estudantes/reprovados"),
+      apiFetch<CursoFilterOption[] | { data?: CursoFilterOption[] }>("/cursos"),
     ]);
 
     aprovados = Array.isArray(aprovadosRes) ? aprovadosRes : [];
     reprovados = Array.isArray(reprovadosRes) ? reprovadosRes : [];
+    cursos = Array.isArray(cursosRes) ? cursosRes : (cursosRes.data ?? []);
   } catch {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold">Relatórios</h1>
-
         <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           Não foi possível carregar os relatórios. Verifique se a API está
           funcionando e tente novamente.
@@ -130,53 +136,59 @@ export default async function RelatoriosPage() {
     );
   }
 
-  const total = aprovados.length + reprovados.length;
+  const aprovadosFiltrados = cursoIdFiltro
+    ? aprovados.filter((e) => Number(e.cursoId) === cursoIdFiltro)
+    : aprovados;
+
+  const reprovadosFiltrados = cursoIdFiltro
+    ? reprovados.filter((e) => Number(e.cursoId) === cursoIdFiltro)
+    : reprovados;
+
+  const total = aprovadosFiltrados.length + reprovadosFiltrados.length;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Relatórios</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Acompanhe o desempenho acadêmico dos estudantes.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Relatórios</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Acompanhe o desempenho acadêmico dos estudantes.
+          </p>
+        </div>
+
+        <CursoFilter cursos={cursos} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-lg border bg-card p-5">
-          <p className="text-sm text-muted-foreground">
-            Total de estudantes
-          </p>
+          <p className="text-sm text-muted-foreground">Total de estudantes</p>
           <p className="mt-2 text-3xl font-bold">{total}</p>
         </div>
 
         <div className="rounded-lg border bg-card p-5">
-          <p className="text-sm text-muted-foreground">
-            Aprovados
-          </p>
+          <p className="text-sm text-muted-foreground">Aprovados</p>
           <p className="mt-2 text-3xl font-bold text-green-600">
-            {aprovados.length}
+            {aprovadosFiltrados.length}
           </p>
         </div>
 
         <div className="rounded-lg border bg-card p-5">
-          <p className="text-sm text-muted-foreground">
-            Reprovados
-          </p>
+          <p className="text-sm text-muted-foreground">Reprovados</p>
           <p className="mt-2 text-3xl font-bold text-red-600">
-            {reprovados.length}
+            {reprovadosFiltrados.length}
           </p>
         </div>
       </div>
 
       <ListaEstudantes
         titulo="Estudantes aprovados"
-        estudantes={aprovados}
+        estudantes={aprovadosFiltrados}
         aprovado={true}
       />
 
       <ListaEstudantes
         titulo="Estudantes reprovados"
-        estudantes={reprovados}
+        estudantes={reprovadosFiltrados}
         aprovado={false}
       />
 
@@ -184,5 +196,21 @@ export default async function RelatoriosPage() {
         A média mínima para aprovação é 7,00.
       </p>
     </div>
+  );
+}
+
+export default function RelatoriosPage({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mt-6 h-64 w-full animate-pulse rounded-lg border bg-muted/40" />
+      }
+    >
+      <RelatoriosContent searchParams={searchParams} />
+    </Suspense>
   );
 }

@@ -1,4 +1,3 @@
-
 import vine, { SimpleMessagesProvider } from '@vinejs/vine'
 
 export const criarEstudanteValidator = vine.compile(

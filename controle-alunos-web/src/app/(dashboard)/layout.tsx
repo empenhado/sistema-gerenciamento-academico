@@ -12,7 +12,7 @@ type MenuLink = {
 };
 
 const links: MenuLink[] = [
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard", label: "Menu" },
   { href: "/cursos", label: "Cursos" },
   { href: "/estudantes", label: "Estudantes" },
   { href: "/notas", label: "Notas" },

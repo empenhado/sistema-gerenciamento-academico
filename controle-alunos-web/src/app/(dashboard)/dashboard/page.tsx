@@ -1,8 +1,8 @@
-
 import { Suspense } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { getServerSession } from "@/lib/auth-guard";
+import { CursoFilter } from "@/components/curso-filter";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,6 +27,8 @@ type Estudante = {
   id: number;
   nome: string;
   email?: string | null;
+  matricula: string;
+  cursoId?: number;
   curso?: {
     id: number;
     nome: string;
@@ -34,13 +36,24 @@ type Estudante = {
   notas?: Nota[];
 };
 
+type SearchParamsPromise = Promise<{ cursoId?: string }>;
+
 function normalizeList<T>(res: T[] | { data?: T[] }): T[] {
   return Array.isArray(res) ? res : (res.data ?? []);
 }
 
-async function DashboardContent() {
-  const session = await getServerSession();
+async function DashboardContent({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
+  const [{ cursoId }, session] = await Promise.all([
+    searchParams,
+    getServerSession(),
+  ]);
+
   const isProfessor = session?.user.role === "PROFESSOR";
+  const cursoIdFiltro = cursoId ? Number(cursoId) : null;
 
   let cursos: Curso[] = [];
   let estudantes: Estudante[] = [];
@@ -70,27 +83,54 @@ async function DashboardContent() {
   }
 
   if (isProfessor) {
+    const cursosFiltrados = cursoIdFiltro
+      ? cursos.filter((c) => c.id === cursoIdFiltro)
+      : cursos;
+    const estudantesFiltrados = cursoIdFiltro
+      ? estudantes.filter(
+          (e) => Number(e.curso?.id ?? e.cursoId) === cursoIdFiltro
+        )
+      : estudantes;
+    const aprovadosFiltrados = cursoIdFiltro
+      ? aprovados.filter(
+          (e) => Number(e.curso?.id ?? e.cursoId) === cursoIdFiltro
+        )
+      : aprovados;
+    const reprovadosFiltrados = cursoIdFiltro
+      ? reprovados.filter(
+          (e) => Number(e.curso?.id ?? e.cursoId) === cursoIdFiltro
+        )
+      : reprovados;
+
+    const querySuffix = cursoIdFiltro ? `?cursoId=${cursoIdFiltro}` : "";
+
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold">Painel do Professor</h1>
-          <p className="mt-1 text-muted-foreground">
-            Bem-vindo(a), {session?.user.name}. Acompanhe os indicadores gerais do sistema.
-          </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">Painel do Professor</h1>
+            <p className="mt-1 text-muted-foreground">
+              Bem-vindo(a), {session?.user.name}. Acompanhe os indicadores gerais do sistema.
+            </p>
+          </div>
+
+          <CursoFilter cursos={cursos} />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardDescription>Cursos Cadastrados</CardDescription>
-              <CardTitle className="text-3xl">{cursos.length}</CardTitle>
+              <CardDescription>
+                {cursoIdFiltro ? "Curso Selecionado" : "Cursos Cadastrados"}
+              </CardDescription>
+              <CardTitle className="text-3xl">{cursosFiltrados.length}</CardTitle>
             </CardHeader>
             <CardContent>
               <Link
-                href="/cursos"
+                href={`/cursos${querySuffix}`}
                 className="text-xs font-medium text-primary hover:underline"
               >
-                Gerenciar cursos
+                Gerenciar cursos →
               </Link>
             </CardContent>
           </Card>
@@ -98,14 +138,16 @@ async function DashboardContent() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Estudantes Ativos</CardDescription>
-              <CardTitle className="text-3xl">{estudantes.length}</CardTitle>
+              <CardTitle className="text-3xl">
+                {estudantesFiltrados.length}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <Link
-                href="/estudantes"
+                href={`/estudantes${querySuffix}`}
                 className="text-xs font-medium text-primary hover:underline"
               >
-                Gerenciar estudantes
+                Gerenciar estudantes →
               </Link>
             </CardContent>
           </Card>
@@ -114,13 +156,16 @@ async function DashboardContent() {
             <CardHeader className="pb-2">
               <CardDescription>Aprovados (Média ≥ 7)</CardDescription>
               <CardTitle className="text-3xl text-emerald-600 dark:text-emerald-400">
-                {aprovados.length}
+                {aprovadosFiltrados.length}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <span className="text-xs text-muted-foreground">
-                Com base nas notas lançadas
-              </span>
+              <Link
+                href={`/relatorios${querySuffix}`}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Ver relatórios →
+              </Link>
             </CardContent>
           </Card>
 
@@ -128,15 +173,15 @@ async function DashboardContent() {
             <CardHeader className="pb-2">
               <CardDescription>Abaixo da Média</CardDescription>
               <CardTitle className="text-3xl text-destructive">
-                {reprovados.length}
+                {reprovadosFiltrados.length}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <Link
-                href="/notas"
+                href={`/notas${querySuffix}`}
                 className="text-xs font-medium text-primary hover:underline"
               >
-                Lançar ou revisar notas
+                Lançar ou revisar notas →
               </Link>
             </CardContent>
           </Card>
@@ -144,20 +189,20 @@ async function DashboardContent() {
 
         <div className="flex flex-wrap gap-3">
           <Button asChild>
-            <Link href="/notas">+ Lançar Notas</Link>
+            <Link href={`/notas${querySuffix}`}>+ Lançar Notas</Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/cursos">Gerenciar Cursos</Link>
+            <Link href={`/cursos${querySuffix}`}>Gerenciar Cursos</Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/estudantes">Gerenciar Estudantes</Link>
+            <Link href={`/estudantes${querySuffix}`}>Gerenciar Estudantes</Link>
           </Button>
         </div>
       </div>
     );
   }
 
-  // Visão do aluno vinculada pelo e-mail
+  // Visão do Aluno vinculada pelo e-mail
   const meuPerfil = estudantes.find(
     (e) =>
       e.email &&
@@ -182,7 +227,7 @@ async function DashboardContent() {
       {!meuPerfil ? (
         <Card className="border-dashed">
           <CardHeader>
-            <CardTitle className="text-base">Cadastro não vinculado</CardTitle>
+            <CardTitle className="text-base">Matrícula não vinculada</CardTitle>
             <CardDescription>
               Ainda não encontramos um cadastro de estudante associado ao e-mail{" "}
               <strong className="text-foreground">{session?.user.email}</strong>.
@@ -202,7 +247,7 @@ async function DashboardContent() {
               </CardHeader>
               <CardContent>
                 <span className="text-xs text-muted-foreground">
-                  E-mail: {meuPerfil.email ?? "—"}
+                  Matrícula: {meuPerfil.matricula}
                 </span>
               </CardContent>
             </Card>
@@ -217,7 +262,7 @@ async function DashboardContent() {
                   href="/notas"
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  Ver todas as notas
+                  Ver todas as notas →
                 </Link>
               </CardContent>
             </Card>
@@ -277,7 +322,11 @@ async function DashboardContent() {
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({
+  searchParams,
+}: {
+  searchParams: SearchParamsPromise;
+}) {
   return (
     <Suspense
       fallback={
@@ -291,7 +340,7 @@ export default function DashboardPage() {
         </div>
       }
     >
-      <DashboardContent />
+      <DashboardContent searchParams={searchParams} />
     </Suspense>
   );
 }
